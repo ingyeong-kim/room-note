@@ -50,7 +50,7 @@ main{max-width:1080px;margin:0 auto;padding:16px 16px calc(var(--nav) + var(--sa
 
 /* 하단 탭 */
 .mnav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);border-top:1px solid var(--line);padding-bottom:var(--safe)}
-.mnav-in{display:grid;grid-template-columns:repeat(3,1fr);height:var(--nav)}
+.mnav-in{display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav)}
 .mnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
 .mnav button.on{color:var(--acc)}
 .mnav .ico{width:22px;height:22px}
@@ -233,6 +233,29 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.55;resize:vertical}
 @media(min-width:768px){.toasts{bottom:24px}}
 .toast{background:var(--ink);color:#fff;font-size:14px;font-weight:600;padding:10px 16px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.18);animation:fade .18s;text-align:center}
 .toast.err{background:var(--bad)}
+.mapwrap{position:relative;isolation:isolate;z-index:0;height:calc(100vh - 230px);min-height:380px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--soft)}
+@media(min-width:768px){.mapwrap{height:calc(100vh - 170px)}}
+#bigmap,#pickmap{width:100%;height:100%}
+.pin{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;padding:4px 8px;border-radius:999px;color:#fff;font:800 12px/1.2 "Pretendard Variable",Pretendard,sans-serif;box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid #fff;transform:translate(-50%,-100%);position:relative}
+.pin:after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-5px;border:5px solid transparent;border-top-color:inherit}
+.pin small{font-weight:600;opacity:.9}
+.pin-school{background:#1E1E1C}
+.leaflet-div-icon{background:none!important;border:0!important}
+.leaflet-popup-content{margin:12px 14px;font-family:inherit}
+.pop b{display:block;font-size:15px;margin-bottom:2px}
+.pop span{display:block;font-size:13px;color:#4A4A46}
+.pop button{margin-top:8px;width:100%;height:34px;border-radius:9px;background:#2E5C4F;color:#fff;font-weight:700;font-size:13px}
+.maptools{position:absolute;left:10px;right:10px;top:10px;z-index:500;display:flex;gap:6px}
+.maptools .inp{height:40px;box-shadow:0 2px 8px rgba(0,0,0,.12);background:#fff}
+.maptools .btn{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.mapleg{position:absolute;left:10px;bottom:10px;z-index:500;background:rgba(255,255,255,.95);border-radius:10px;padding:7px 10px;font-size:12px;font-weight:600;display:flex;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.mapleg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.pickwrap{position:fixed;inset:0;z-index:55;background:#fff;display:flex;flex-direction:column}
+.pickwrap .bar2{display:flex;gap:8px;align-items:center;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));border-bottom:1px solid var(--line)}
+.pickwrap .bar2 h3{flex:1;margin:0;font-size:16px}
+.pickwrap .mid{flex:1;position:relative;isolation:isolate}
+.pickwrap .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--safe));z-index:500;background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:8px 14px;border-radius:999px;white-space:nowrap}
+.locrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;font-weight:600}
 .help{font-size:12px;color:var(--mute);margin:6px 0 0;line-height:1.55}
 </style>
 </head>
@@ -246,6 +269,7 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.55;resize:vertical}
     <nav class="dnav">
       <button data-v="list" onclick="go('list')">매물 목록</button>
       <button data-v="compare" onclick="go('compare')">비교</button>
+      <button data-v="map" onclick="go('map')">지도</button>
       <button data-v="settings" onclick="go('settings')">설정·백업</button>
     </nav>
     <button class="btn btn-acc" onclick="addRoom()"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>방 추가</button>
@@ -257,6 +281,7 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.55;resize:vertical}
 <nav class="mnav"><div class="mnav-in">
   <button data-v="list" onclick="go('list')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>매물 목록</button>
   <button data-v="compare" onclick="go('compare')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>비교</button>
+  <button data-v="map" onclick="go('map')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</button>
   <button data-v="settings" onclick="go('settings')"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>설정·백업</button>
 </div></nav>
 
@@ -290,7 +315,7 @@ const PHOTO_TAGS = ['방','화장실','주방','창문·채광','옵션','하자
 const PROS = ['넓음','채광 좋음','역 가까움','평지','신축·리모델링','수압 좋음','수납 넉넉','조용함','분리형','보증금 조절 가능'];
 const CONS = ['곰팡이','좁음','채광 부족','언덕','저층·반지하','소음','수압 약함','낡음','보증금 조절 불가','관리비 비쌈'];
 const STATUS = { candidate:['후보','t-acc'], pick:['1순위','t-pick'], hold:['보류','t-meh'], drop:['탈락','t-mute'] };
-const DEFAULT_SETTINGS = { rate:3.5, budget:'', dest:'학교' };
+const DEFAULT_SETTINGS = { rate:3.5, budget:'', dest:'학교', destLat:null, destLng:null };
 
 /* ===================== 저장소 ===================== */
 const DB = {
@@ -330,7 +355,7 @@ function newChecklist(){ const m={}; CL_ITEMS.forEach(k=>m[k]={s:'',m:''}); retu
 function blankRoom(){
   return { id:uid('room'), title:'', status:'candidate', visitDate:today(), address:'', agentName:'', agentPhone:'', access:'',
     roomType:'', size:'', floor:'', commute:'', rating:0, maintenance:'', fees:[], options:[{deposit:'',rent:''}],
-    pros:[], cons:[], memo:'', checklist:newChecklist(), photos:[], cover:null, createdAt:Date.now(), updatedAt:Date.now() };
+    pros:[], cons:[], memo:'', checklist:newChecklist(), photos:[], cover:null, lat:null, lng:null, createdAt:Date.now(), updatedAt:Date.now() };
 }
 function normalize(r){
   const b = blankRoom();
@@ -407,13 +432,15 @@ window.addEventListener('popstate',()=>{ readHash(); window.scrollTo(0,0); rende
 function readHash(){
   const h=location.hash.slice(1);
   if(h.startsWith('room/')){ const id=h.slice(5); if(S.rooms.some(r=>r.id===id)){ S.sel=id; S.view='detail'; return; } }
-  S.view = ['list','compare','settings'].includes(h) ? h : 'list';
+  S.view = ['list','compare','settings','map'].includes(h) ? h : 'list';
 }
 function render(){
   document.querySelectorAll('[data-v]').forEach(b=>b.classList.toggle('on', b.dataset.v===S.view || (S.view==='detail'&&b.dataset.v==='list')));
   $('brand-sub').textContent = S.rooms.length ? `매물 ${S.rooms.length}곳 기록 중` : '자취방 발품 기록';
   const m=$('main');
-  m.innerHTML = S.view==='detail' ? vDetail() : S.view==='compare' ? vCompare() : S.view==='settings' ? vSettings() : vList();
+  if(bigMap){ bigMap.remove(); bigMap=null; }
+  m.innerHTML = S.view==='detail' ? vDetail() : S.view==='compare' ? vCompare() : S.view==='settings' ? vSettings() : S.view==='map' ? vMap() : vList();
+  if(S.view==='map') initBigMap();
   m.firstElementChild && m.firstElementChild.classList.add('fade');
 }
 
@@ -591,6 +618,7 @@ function vDetail(){
       <div><label class="lbl">${esc(S.settings.dest)}까지 통학</label><div class="unit"><input class="inp num" type="number" inputmode="numeric" value="${esc(r.commute)}" placeholder="-" oninput="setF('commute',this.value)"/><span>분</span></div></div>
     </div>
     <div><label class="lbl">주소</label><input class="inp" value="${esc(r.address)}" placeholder="예: 성북구 동선동2가 182" oninput="setF('address',this.value)"/>
+      <div class="locrow" style="margin-top:8px">${locText(r)}<button class="btn btn-acc btn-sm" onclick="openPicker('room')">${r.lat!=null?'위치 다시 찍기':'지도에 위치 찍기'}</button></div>
       <div class="linkbtns" id="links">${r.address.trim()?mapLinks(r.address.trim()):''}${tel?`<a class="btn btn-line btn-sm" href="tel:${tel}">${I.call}전화</a>`:''}</div></div>
     <div class="grid2">
       <div><label class="lbl">부동산 / 집주인</label><input class="inp" value="${esc(r.agentName)}" placeholder="○○부동산" oninput="setF('agentName',this.value)"/></div>
@@ -713,6 +741,104 @@ function vCompare(){
   </div>`;
 }
 
+/* ===================== 지도 ===================== */
+const STATUS_COLOR = { candidate:'#2E5C4F', pick:'#7A4FB3', hold:'#B7791F', drop:'#8A877F' };
+const DEFAULT_CENTER = [37.5915, 127.0195];
+let bigMap=null, pickMap=null, leafletP=null;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve();
+  if(leafletP) return leafletP;
+  leafletP = new Promise((res,rej)=>{
+    const l=document.createElement('link'); l.rel='stylesheet'; l.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+    const s=document.createElement('script'); s.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.onload=res; s.onerror=()=>{leafletP=null;rej()}; document.head.appendChild(s);
+  });
+  return leafletP;
+}
+function tiles(map){ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map); }
+function distM(a1,o1,a2,o2){ const R=6371000,t=Math.PI/180; const dA=(a2-a1)*t,dO=(o2-o1)*t; const x=Math.sin(dA/2)**2+Math.cos(a1*t)*Math.cos(a2*t)*Math.sin(dO/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+function distText(r){
+  const s=S.settings; if(r.lat==null||s.destLat==null) return '';
+  const d=distM(r.lat,r.lng,s.destLat,s.destLng);
+  return `${esc(s.dest)}까지 직선 ${d<1000?Math.round(d/10)*10+'m':(d/1000).toFixed(1)+'km'}`;
+}
+function locText(r){ return r.lat==null ? '<span class="muted">지도 위치 미지정</span>' : `<span>위치 지정됨${distText(r)?' · '+distText(r):''}</span>`; }
+function pinHTML(label,sub,color){ return `<div class="pin" style="background:${color};border-top-color:${color}">${esc(label)}${sub?` <small>${esc(sub)}</small>`:''}</div>`; }
+function vMap(){
+  const pinned=S.rooms.filter(r=>r.lat!=null), un=S.rooms.filter(r=>r.lat==null);
+  return `<div>
+    <div class="mapwrap"><div id="bigmap"></div>
+      <div class="mapleg"><span><i style="background:#2E5C4F"></i>후보</span><span><i style="background:#7A4FB3"></i>1순위</span><span><i style="background:#B7791F"></i>보류</span><span><i style="background:#8A877F"></i>탈락</span></div></div>
+    ${S.settings.destLat==null?`<div class="locrow" style="margin-top:10px"><span>${esc(S.settings.dest)} 위치를 찍으면 거리도 보여줘요</span><button class="btn btn-acc btn-sm" onclick="openPicker('dest')">위치 찍기</button></div>`:''}
+    ${un.length?`<section class="card sec" style="margin-top:12px"><div class="sec-h"><h3>위치 미지정 ${un.length}곳</h3><span class="sub">찍으면 지도에 나타나요</span></div>
+      ${un.map(r=>`<div class="locrow" style="margin-top:6px"><span>${esc(displayName(r))}</span><button class="btn btn-line btn-sm" onclick="S.sel='${r.id}';openPicker('room')">위치 찍기</button></div>`).join('')}</section>`:''}
+  </div>`;
+}
+async function initBigMap(){
+  try{ await loadLeaflet(); }catch(e){ const el=$('bigmap'); if(el) el.innerHTML='<div class="empty" style="border:0">지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>'; return; }
+  const el=$('bigmap'); if(!el||S.view!=='map') return;
+  if(bigMap){ bigMap.remove(); bigMap=null; }
+  bigMap=L.map(el,{zoomControl:true}); tiles(bigMap);
+  const pts=[];
+  S.rooms.filter(r=>r.lat!=null).forEach(r=>{
+    const b=best(r);
+    const m=L.marker([r.lat,r.lng],{icon:L.divIcon({html:pinHTML(displayName(r).replace(/\s*\(.*\)$/,''),b?fmt(b.e)+'만':'',STATUS_COLOR[r.status]),iconSize:[0,0]}),zIndexOffset:r.status==='pick'?1000:r.status==='drop'?-500:0}).addTo(bigMap);
+    m.bindPopup(`<div class="pop"><b>${esc(displayName(r))}</b><span>${b?`실질 ${fmt(b.e)}만 · 보 ${fmt(num(b.o.deposit)||0)} / 월 ${fmt(num(b.o.rent))}`:'가격 미입력'}</span>${distText(r)?`<span>${distText(r)}</span>`:''}<button onclick="go('detail','${r.id}')">상세 보기</button></div>`);
+    pts.push([r.lat,r.lng]);
+  });
+  const s=S.settings;
+  if(s.destLat!=null){ L.marker([s.destLat,s.destLng],{icon:L.divIcon({html:pinHTML(s.dest,'','#1E1E1C'),iconSize:[0,0]}),zIndexOffset:2000}).addTo(bigMap); pts.push([s.destLat,s.destLng]); }
+  if(pts.length>1) bigMap.fitBounds(pts,{paddingTopLeft:[40,70],paddingBottomRight:[40,50],maxZoom:17});
+  else bigMap.setView(pts[0]||DEFAULT_CENTER, pts.length?17:15);
+}
+let pickTarget=null, pickPos=null, pickMarker=null;
+async function openPicker(target){
+  pickTarget=target;
+  try{ await loadLeaflet(); }catch(e){ toast('지도를 불러오지 못했어요','err'); return; }
+  const r=room(), s=S.settings;
+  const cur = target==='dest' ? (s.destLat!=null?[s.destLat,s.destLng]:null) : (r&&r.lat!=null?[r.lat,r.lng]:null);
+  const addr = target==='dest' ? s.dest : (r?r.address:'');
+  pickPos=cur;
+  $('modal-root').innerHTML=`<div class="pickwrap"><div class="bar2"><button class="btn btn-ghost btn-sm" onclick="closePicker()">취소</button><h3>${target==='dest'?esc(s.dest)+' 위치':esc(displayName(r))+' 위치'}</h3><button class="btn btn-acc btn-sm" onclick="savePick()">저장</button></div>
+    <div class="mid"><div id="pickmap"></div>
+      <div class="maptools"><input class="inp" id="pick-q" value="${esc(addr)}" placeholder="주소나 장소 검색" onkeydown="if(event.key==='Enter')pickSearch()"/><button class="btn btn-acc" onclick="pickSearch()">찾기</button><button class="btn btn-line" onclick="pickHere()" title="지금 내 위치">내 위치</button></div>
+      <div class="hint" id="pick-hint">${cur?'다른 곳을 탭하면 핀이 옮겨져요':'지도에서 위치를 탭하세요'}</div></div></div>`;
+  pickMap=L.map('pickmap'); tiles(pickMap);
+  const others=[]; if(s.destLat!=null && target!=='dest') others.push([s.destLat,s.destLng]);
+  S.rooms.filter(x=>x.lat!=null && !(target==='room'&&x.id===S.sel)).forEach(x=>L.circleMarker([x.lat,x.lng],{radius:6,color:'#fff',weight:2,fillColor:STATUS_COLOR[x.status],fillOpacity:1}).addTo(pickMap).bindTooltip(displayName(x)));
+  if(s.destLat!=null && target!=='dest') L.marker([s.destLat,s.destLng],{icon:L.divIcon({html:pinHTML(s.dest,'','#1E1E1C'),iconSize:[0,0]})}).addTo(pickMap);
+  pickMarker=null;
+  if(cur){ setPick(cur); pickMap.setView(cur,17); }
+  else { pickMap.setView(others[0]||DEFAULT_CENTER,15); if(addr && addr.trim()) pickSearch(true); }
+  pickMap.on('click',e=>setPick([e.latlng.lat,e.latlng.lng]));
+}
+function setPick(ll){
+  pickPos=ll;
+  if(pickMarker) pickMarker.setLatLng(ll); else pickMarker=L.marker(ll,{draggable:true}).addTo(pickMap).on('dragend',e=>{const p=e.target.getLatLng();pickPos=[p.lat,p.lng];});
+  const h=$('pick-hint'); if(h) h.textContent='핀을 끌거나 다른 곳을 탭해서 옮길 수 있어요';
+}
+async function pickSearch(silent){
+  const q=($('pick-q').value||'').trim(); if(!q) return;
+  try{
+    const qq=/서울|성북|종로|동대문/.test(q)?q:'서울 '+q;
+    const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&countrycodes=kr&limit=1&accept-language=ko&q='+encodeURIComponent(qq));
+    const j=await res.json();
+    if(j&&j[0]){ const ll=[+j[0].lat,+j[0].lon]; pickMap.setView(ll,17); setPick(ll); if(!silent) toast('찾은 곳에 핀을 꽂았어요. 정확한지 확인하세요'); }
+    else if(!silent) toast('주소를 못 찾았어요. 지도에서 직접 탭해 주세요','err');
+  }catch(e){ if(!silent) toast('검색 실패. 지도에서 직접 탭해 주세요','err'); }
+}
+function pickHere(){
+  if(!navigator.geolocation){ toast('이 기기는 위치를 지원하지 않아요','err'); return; }
+  navigator.geolocation.getCurrentPosition(p=>{ const ll=[p.coords.latitude,p.coords.longitude]; pickMap.setView(ll,18); setPick(ll); },()=>toast('위치 권한을 허용해 주세요','err'),{enableHighAccuracy:true,timeout:10000});
+}
+function closePicker(){ if(pickMap){pickMap.remove();pickMap=null;} $('modal-root').innerHTML=''; }
+async function savePick(){
+  if(!pickPos){ toast('지도에서 위치를 먼저 탭하세요','err'); return; }
+  const [la,lo]=pickPos.map(v=>Math.round(v*1e6)/1e6);
+  if(pickTarget==='dest'){ S.settings.destLat=la; S.settings.destLng=lo; await DB.setMeta('settings',JSON.stringify(S.settings)); }
+  else { const r=room(); r.lat=la; r.lng=lo; save(r,true); }
+  closePicker(); render(); toast('위치를 저장했어요');
+}
+
 /* ===================== 설정·백업 ===================== */
 async function setS(k,v){ S.settings[k]=v; await DB.setMeta('settings',JSON.stringify(S.settings)); const p=$('rate-ex'); if(p) p.innerHTML=rateEx(); }
 function rateEx(){ const r=+S.settings.rate||0; return `예) 보증금 1000만 → 월 ${fmt(1000*r/1200)}만, 3000만 → 월 ${fmt(3000*r/1200)}만으로 환산`; }
@@ -726,7 +852,9 @@ function vSettings(){
       <p class="help" id="rate-ex" style="color:var(--acc);font-weight:600">${rateEx()}</p></div>
     <div><label class="lbl">쓸 수 있는 보증금 최대 (만원)</label><div class="unit"><input class="inp num" type="number" inputmode="numeric" value="${esc(S.settings.budget)}" placeholder="제한 없음" oninput="setS('budget',this.value)"/><span>만</span></div>
       <p class="help">넣으면 한도를 넘는 옵션은 줄을 긋고 계산에서 뺍니다.</p></div>
-    <div><label class="lbl">통학 목적지 이름</label><input class="inp" value="${esc(S.settings.dest)}" placeholder="예: 고려대" oninput="setS('dest',this.value)"/></div>
+    <div><label class="lbl">통학 목적지 이름</label><input class="inp" value="${esc(S.settings.dest)}" placeholder="예: 고려대" oninput="setS('dest',this.value)"/>
+      <div class="locrow" style="margin-top:8px"><span>${S.settings.destLat!=null?'지도에 위치 지정됨':'지도 위치 미지정'}</span><button class="btn btn-acc btn-sm" onclick="openPicker('dest')">${S.settings.destLat!=null?'다시 찍기':'위치 찍기'}</button></div>
+      <p class="help">목적지 위치를 찍어두면 지도에 함께 표시되고, 매물마다 직선거리가 계산돼요.</p></div>
   </section>
   <section class="card sec stack">
     <div class="sec-h" style="margin:0"><h3>백업 · 기기 옮기기</h3><span class="sub">매물 ${S.rooms.length}곳 · 사진 ${photos}장</span></div>
