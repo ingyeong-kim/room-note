@@ -261,7 +261,7 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.55;resize:vertical}
 </div></nav>
 
 <input type="file" id="photo-input" accept="image/*" multiple class="hide" onchange="onPhotos(event)" />
-<input type="file" id="import-input" accept="application/json,.json" class="hide" onchange="onImport(event)" />
+<input type="file" id="import-input" class="hide" onchange="onImport(event)" />
 <div id="modal-root"></div>
 <div class="toasts" id="toasts"></div>
 
@@ -745,10 +745,24 @@ function exportData(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`방노트_백업_${today().replace(/-/g,'')}.json`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('백업 파일을 저장했어요');
 }
+function readFileText(f){
+  return new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.onerror=()=>rej(fr.error); fr.readAsText(f,'utf-8'); });
+}
+function parseBackup(text){
+  let t=String(text||'').replace(/^\uFEFF/,'').trim();
+  try{ return JSON.parse(t); }catch(e){}
+  const a=t.indexOf('{'), b=t.lastIndexOf('}');
+  if(a>=0&&b>a){ try{ return JSON.parse(t.slice(a,b+1)); }catch(e){} }
+  return null;
+}
 async function onImport(e){
   const f=e.target.files&&e.target.files[0]; e.target.value=''; if(!f) return;
+  let text='';
+  try{ text=await readFileText(f); }catch(err){ return importFail(f,'파일을 열 수 없음',''); }
+  const d=parseBackup(text);
+  const arr=d&&(Array.isArray(d)?d:d.rooms);
+  if(!Array.isArray(arr)) return importFail(f,'백업 형식이 아님',text);
   try{
-    const d=JSON.parse(await f.text()); const arr=Array.isArray(d)?d:d.rooms; if(!Array.isArray(arr)) throw 0;
     const rooms=arr.map(normalize);
     let mode='replace';
     if(S.rooms.length){
@@ -760,7 +774,13 @@ async function onImport(e){
     else S.rooms=rooms;
     if(d.settings && mode==='replace'){ S.settings={...DEFAULT_SETTINGS,...d.settings}; await DB.setMeta('settings',JSON.stringify(S.settings)); }
     await DB.replace(S.rooms); S.cmp=null; go('list'); toast(`매물 ${rooms.length}곳을 불러왔어요`);
-  }catch(err){ toast('백업 파일을 읽지 못했어요','err'); }
+  }catch(err){ importFail(f,'저장 중 오류: '+(err&&err.message||err),text); }
+}
+function importFail(f,why,text){
+  const head=String(text||'').slice(0,60).replace(/\s+/g,' ');
+  $('modal-root').innerHTML=`<div class="modal" id="cm"><div class="sheet"><h3>백업 파일을 읽지 못했어요</h3>
+    <p>이유: ${esc(why)}\n파일: ${esc(f.name)} (${Math.round(f.size/1024)}KB)\n앞부분: ${esc(head||'(비어 있음)')}</p>
+    <div class="acts"><button class="btn btn-acc" onclick="$('modal-root').innerHTML=''">확인</button></div></div></div>`;
 }
 
 /* ===================== 시작 ===================== */
