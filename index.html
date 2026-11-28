@@ -315,7 +315,7 @@ const PHOTO_TAGS = ['방','화장실','주방','창문·채광','옵션','하자
 const PROS = ['넓음','채광 좋음','역 가까움','평지','신축·리모델링','수압 좋음','수납 넉넉','조용함','분리형','보증금 조절 가능'];
 const CONS = ['곰팡이','좁음','채광 부족','언덕','저층·반지하','소음','수압 약함','낡음','보증금 조절 불가','관리비 비쌈'];
 const STATUS = { candidate:['후보','t-acc'], pick:['1순위','t-pick'], hold:['보류','t-meh'], drop:['탈락','t-mute'] };
-const DEFAULT_SETTINGS = { rate:3.5, budget:'', dest:'학교', destLat:null, destLng:null };
+const DEFAULT_SETTINGS = { budget:'', dest:'학교', destLat:null, destLng:null };
 
 /* ===================== 저장소 ===================== */
 const DB = {
@@ -368,11 +368,11 @@ function normalize(r){
   return o;
 }
 
-/* 실질 월 부담 = 월세 + 관리비 + 보증금 × 금리 ÷ 12 */
+/* 월 고정비 = 월세 + 관리비 */
 function effOf(r, opt){
-  const rent=num(opt.rent), dep=num(opt.deposit)||0;
+  const rent=num(opt.rent);
   if(rent==null) return null;
-  return rent + (num(r.maintenance)||0) + dep*(+S.settings.rate||0)/100/12;
+  return rent + (num(r.maintenance)||0);
 }
 function overBudget(opt){ const b=num(S.settings.budget); return b!=null && (num(opt.deposit)||0) > b; }
 function best(r){
@@ -451,6 +451,7 @@ function sortedRooms(list){
   const k=S.sort;
   return [...list].sort((a,b)=>{
     if(k==='eff'){ const x=best(a), y=best(b); return (x?x.e:1e9)-(y?y.e:1e9); }
+    if(k==='deposit'){ const x=best(a), y=best(b); return (x?num(x.o.deposit)||0:1e9)-(y?num(y.o.deposit)||0:1e9); }
     if(k==='rating') return (b.rating||0)-(a.rating||0);
     if(k==='commute') return (num(a.commute)??1e9)-(num(b.commute)??1e9);
     if(k==='check') return clStats(b).score-clStats(a).score;
@@ -458,7 +459,7 @@ function sortedRooms(list){
   });
 }
 function vList(){
-  if(!S.rooms.length) return `<div><div class="empty"><h3>아직 기록한 방이 없어요</h3><p>방을 보러 가서 바로 사진 찍고 가격을 적어두면<br/>실질 월 부담으로 자동 비교해 줍니다.</p>
+  if(!S.rooms.length) return `<div><div class="empty"><h3>아직 기록한 방이 없어요</h3><p>방을 보러 가서 바로 사진 찍고 가격을 적어두면<br/>월세·관리비·보증금을 자동으로 비교해 줍니다.</p>
     <div class="row" style="justify-content:center;gap:8px"><button class="btn btn-acc" onclick="addRoom()">첫 방 기록하기</button><button class="btn btn-line" onclick="$('import-input').click()">백업 파일 불러오기</button></div></div></div>`;
   const active = S.rooms.filter(r=>r.status!=='drop');
   const ranked = sortedRoomsBy(active);
@@ -471,13 +472,13 @@ function vList(){
   return `<div>
     <div class="summary">
       <div class="card"><span>진행 중</span><b>${active.length}곳</b><small>탈락 ${cnt('drop')}곳 제외</small></div>
-      <div class="card"><span>실질 최저</span><b>${top&&best(top)?fmt(best(top).e)+'만':'-'}</b><small>${top?esc(displayName(top)):'가격 입력 필요'}</small></div>
+      <div class="card"><span>월 고정비 최저</span><b>${top&&best(top)?fmt(best(top).e)+'만':'-'}</b><small>${top?esc(displayName(top)):'가격 입력 필요'}</small></div>
       <div class="card"><span>통학 최단</span><b>${minCommute.length?Math.min(...minCommute)+'분':'-'}</b><small>${minCommute.length?esc(S.settings.dest)+'까지':'통학시간 입력 필요'}</small></div>
     </div>
     <div class="toolbar">
       <div class="scroll-x">${filters.map(f=>`<button class="chip ${S.filter===f[0]?'on':''}" onclick="setFilter('${f[0]}')">${f[1]} ${f[2]}</button>`).join('')}</div>
       <select class="sel" onchange="setSort(this.value)">
-        ${[['eff','실질 부담순'],['visit','방문 최신순'],['rating','별점순'],['commute','통학 짧은순'],['check','체크 점수순']].map(o=>`<option value="${o[0]}" ${S.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}
+        ${[['eff','월 고정비순'],['deposit','보증금 낮은순'],['visit','방문 최신순'],['rating','별점순'],['commute','통학 짧은순'],['check','체크 점수순']].map(o=>`<option value="${o[0]}" ${S.sort===o[0]?'selected':''}>${o[1]}</option>`).join('')}
       </select>
     </div>
     ${list.length ? `<div class="list">${list.map(r=>card(r, rankMap[r.id])).join('')}</div>` : `<div class="empty"><p style="margin:0">이 분류에 해당하는 방이 없어요.</p></div>`}
@@ -492,13 +493,13 @@ function card(r, rank){
     <div class="rc-img">
       ${c?`<img src="${c.src}" alt="" loading="lazy"/>`:`<div class="noimg">사진 없음</div>`}
       <div class="badges"><span class="tag ${sc}">${sl}</span></div>
-      ${rank && r.status!=='drop' ? `<span class="rank">실질 ${rank}위</span>`:''}
+      ${rank && r.status!=='drop' ? `<span class="rank">월 ${rank}위</span>`:''}
       ${r.photos.length?`<span class="cnt">사진 ${r.photos.length}</span>`:''}
     </div>
     <div class="rc-b">
       <div><h3 class="rc-t">${esc(displayName(r))}</h3><p class="rc-a">${esc(r.address||'주소 미입력')}${r.visitDate?' · '+r.visitDate.slice(5).replace('-','.')+' 방문':''}</p></div>
-      ${b?`<div class="price"><div class="eff">${fmt(b.e)}<small>만/월 실질</small></div>
-        <div class="raw">보 ${fmt(num(b.o.deposit)||0)} / 월 ${fmt(num(b.o.rent))}<br/>관 ${num(r.maintenance)==null?'<span class="warn">미확인</span>':fmt(num(r.maintenance))}${nOpt>1?` · 옵션 ${nOpt}개`:''}</div></div>`
+      ${b?`<div class="price"><div><div class="eff">${fmt(b.e)}<small>만/월</small></div><div style="font-size:12px;color:var(--mute);font-weight:600;margin-top:4px">월세 ${fmt(num(b.o.rent))} + 관리비 ${num(r.maintenance)==null?'<span class="warn">미확인</span>':fmt(num(r.maintenance))}</div></div>
+        <div class="raw"><span style="font-size:12px;color:var(--mute)">보증금</span><br/><b style="font-size:16px">${fmt(num(b.o.deposit)||0)}만</b>${nOpt>1?`<br/><span style="font-size:12px">옵션 ${nOpt}개</span>`:''}</div></div>`
         :`<div class="price"><span class="muted" style="font-size:13px">가격을 입력하세요</span></div>`}
       ${b&&b.allOver?`<span class="warn">모든 옵션이 보증금 한도 초과</span>`:''}
       ${tags?`<div class="row wrap" style="gap:4px">${tags}</div>`:''}
@@ -548,11 +549,10 @@ function refreshLinks(){
   box.innerHTML = (r.address.trim()?mapLinks(r.address.trim()):'') + (tel?`<a class="btn btn-line btn-sm" href="tel:${tel}">${I.call}전화</a>`:'');
 }
 function costHTML(r){
-  const b=best(r), rate=+S.settings.rate||0;
-  if(!b) return `<div class="costbox"><p>월세를 입력하면 실질 월 부담을 계산해요.</p></div>`;
-  const dep=num(b.o.deposit)||0, interest=dep*rate/100/12;
-  return `<div class="costbox"><div><p>가장 유리한 조건 · 보 ${fmt(dep)} / 월 ${fmt(num(b.o.rent))}</p>
-    <p>월세 ${fmt(num(b.o.rent))} + 관리비 ${num(r.maintenance)==null?'0(미확인)':fmt(num(r.maintenance))} + 보증금 이자 ${fmt(interest)}</p></div>
+  const b=best(r);
+  if(!b) return `<div class="costbox"><p>월세를 입력하면 월 고정비를 계산해요.</p></div>`;
+  return `<div class="costbox"><div><p>보증금 ${fmt(num(b.o.deposit)||0)}만 조건</p>
+    <p>월세 ${fmt(num(b.o.rent))} + 관리비 ${num(r.maintenance)==null?'0(미확인)':fmt(num(r.maintenance))}</p></div>
     <b>${fmt(b.e)}만</b></div>${b.allOver?`<p class="warn" style="margin:8px 0 0">모든 옵션이 보증금 한도(${fmt(num(S.settings.budget))}만)를 넘어요.</p>`:''}`;
 }
 function refreshCost(){
@@ -584,7 +584,7 @@ function vDetail(){
   <div class="seg">${Object.entries(STATUS).map(([k,[l]])=>`<button class="s-${k} ${r.status===k?'on':''}" onclick="setNow('status','${k}')">${l}</button>`).join('')}</div>
 
   <div class="jump"><div class="scroll-x">
-    <a class="chip" href="#s-price" onclick="jump(event,'s-price')">가격 ${b?fmt(b.e)+'만':''}</a>
+    <a class="chip" href="#s-price" onclick="jump(event,'s-price')">가격 ${b?'월 '+fmt(b.e)+'만':''}</a>
     <a class="chip" href="#s-info" onclick="jump(event,'s-info')">기본 정보</a>
     <a class="chip" href="#s-tags" onclick="jump(event,'s-tags')">장단점 ${r.pros.length+r.cons.length||''}</a>
     <a class="chip" href="#s-check" onclick="jump(event,'s-check')">체크 ${st.done}/${st.total}</a>
@@ -593,8 +593,8 @@ function vDetail(){
   </div></div>
 
   <section class="card sec" id="s-price">
-    <div class="sec-h"><h3>보증금 · 월세</h3><span class="sub">금리 ${S.settings.rate}% 기준 · <a href="#settings" onclick="go('settings');return false" style="color:var(--acc)">변경</a></span></div>
-    <table class="opt-t"><thead><tr><th>보증금(만)</th><th>월세(만)</th><th>실질/월</th><th></th></tr></thead><tbody>
+    <div class="sec-h"><h3>보증금 · 월세</h3><span class="sub">월 고정비 = 월세 + 관리비</span></div>
+    <table class="opt-t"><thead><tr><th>보증금(만)</th><th>월세(만)</th><th>월 고정비</th><th></th></tr></thead><tbody>
       ${r.options.map((o,i)=>{ const e=effOf(r,o); return `<tr id="opt-${i}" class="${b&&b.i===i?'best':''} ${overBudget(o)?'over':''}">
         <td><input class="inp num" type="number" inputmode="numeric" value="${esc(o.deposit)}" placeholder="1000" oninput="setOpt(${i},'deposit',this.value)"/></td>
         <td><input class="inp num" type="number" inputmode="numeric" value="${esc(o.rent)}" placeholder="60" oninput="setOpt(${i},'rent',this.value)"/></td>
@@ -602,7 +602,7 @@ function vDetail(){
         <td><button class="xbtn" onclick="delOpt(${i})" title="옵션 삭제">${I.x}</button></td></tr>`; }).join('')}
     </tbody></table>
     <button class="btn btn-ghost btn-sm" style="margin-top:6px" onclick="addOpt()">+ 보증금 옵션 추가</button>
-    <p class="help">부동산에서 "1000에 70, 2000에 68"처럼 여러 조건을 말해주면 한 줄씩 넣으세요. 가장 유리한 조건이 초록색으로 표시돼요.</p>
+    <p class="help">부동산에서 "1000에 70, 2000에 68"처럼 여러 조건을 말해주면 한 줄씩 넣으세요. 보증금 한도 안에서 월 고정비가 가장 낮은 조건이 초록색으로 표시돼요.</p>
     <div class="grid2" style="margin-top:14px">
       <div><label class="lbl">관리비 (만원)</label><div class="unit"><input class="inp num" type="number" inputmode="decimal" value="${esc(r.maintenance)}" placeholder="미확인" oninput="setF('maintenance',this.value)"/><span>만</span></div></div>
       <div><label class="lbl">관리비 포함 항목</label><div class="row wrap" style="gap:5px">${FEES.map(f=>`<button class="chip ${r.fees.includes(f)?'on':''}" style="height:30px;padding:0 9px" onclick="toggleArr('fees','${f}')">${f}</button>`).join('')}</div></div>
@@ -711,24 +711,24 @@ function vCompare(){
   const ord = [...rooms].sort((a,b)=>(best(a)?best(a).e:1e9)-(best(b)?best(b).e:1e9));
   const withB = ord.filter(r=>best(r));
   const maxE = Math.max(1,...withB.map(r=>best(r).e));
-  const rate=+S.settings.rate||0;
-  const bars = withB.map(r=>{ const b=best(r); const rent=num(b.o.rent), m=num(r.maintenance)||0, it=(num(b.o.deposit)||0)*rate/1200;
-    const w=v=>(v/maxE*78).toFixed(2)+'%';
-    return `<div class="bar" onclick="go('detail','${r.id}')"><span class="n">${esc(displayName(r))}</span><div class="track"><div class="fill"><i style="width:${w(rent)};background:#2E5C4F"></i><i style="width:${w(m)};background:#7FA898"></i><i style="width:${w(it)};background:#D8C9A3"></i></div><span class="v">${fmt(b.e)}만</span></div></div>`; }).join('');
+    const bars = withB.map(r=>{ const b=best(r); const rent=num(b.o.rent), m=num(r.maintenance)||0;
+    const w=v=>(v/maxE*58).toFixed(2)+'%';
+    return `<div class="bar" onclick="go('detail','${r.id}')"><span class="n">${esc(displayName(r))}</span><div class="track"><div class="fill"><i style="width:${w(rent)};background:#2E5C4F"></i><i style="width:${w(m)};background:#7FA898"></i></div><span class="v">${fmt(b.e)}만 <small style="font-weight:600;color:var(--mute)">보 ${fmt(num(b.o.deposit)||0)}</small></span></div></div>`; }).join('');
   const bestOf = (arr, fn, dir) => { const v=arr.map(fn).filter(x=>x!=null); if(v.length<2) return null; return dir>0?Math.max(...v):Math.min(...v); };
-  const minE=bestOf(ord,r=>best(r)?best(r).e:null,-1), minC=bestOf(ord,r=>num(r.commute),-1), maxS=bestOf(ord,r=>clStats(r).done?clStats(r).score:null,1), maxR=bestOf(ord,r=>r.rating||null,1), minM=bestOf(ord,r=>num(r.maintenance),-1);
+  const minE=bestOf(ord,r=>best(r)?best(r).e:null,-1), minD=bestOf(ord,r=>best(r)?(num(best(r).o.deposit)||0):null,-1), minC=bestOf(ord,r=>num(r.commute),-1), maxS=bestOf(ord,r=>clStats(r).done?clStats(r).score:null,1), maxR=bestOf(ord,r=>r.rating||null,1), minM=bestOf(ord,r=>num(r.maintenance),-1);
   const rowTd = (fn) => ord.map(r=>fn(r)).join('');
   return `<div>
     <div class="sec-h"><h3 style="font-size:18px">한눈에 비교</h3><span class="sub">${rooms.length}곳 선택</span></div>
     <div class="scroll-x" style="margin-bottom:12px">${S.rooms.map(r=>`<button class="chip ${S.cmp.includes(r.id)?'on':''}" onclick="toggleCmp('${r.id}')">${S.cmp.includes(r.id)?'✓ ':''}${esc(displayName(r))}</button>`).join('')}</div>
-    ${withB.length?`<section class="card sec"><div class="sec-h"><h3>실질 월 부담 순위</h3><span class="sub">각 방의 가장 유리한 조건 기준</span></div><div class="bars">${bars}</div>
-      <div class="legend"><span><i style="background:#2E5C4F"></i>월세</span><span><i style="background:#7FA898"></i>관리비</span><span><i style="background:#D8C9A3"></i>보증금 이자(${rate}%)</span></div></section>`:''}
+    ${withB.length?`<section class="card sec"><div class="sec-h"><h3>월 고정비 순위</h3><span class="sub">월세 + 관리비</span></div><div class="bars">${bars}</div>
+      <div class="legend"><span><i style="background:#2E5C4F"></i>월세</span><span><i style="background:#7FA898"></i>관리비</span></div></section>`:''}
     ${ord.length?`<div class="ct-wrap"><table class="ct">
       <thead><tr><th class="rh">매물</th>${ord.map(r=>{const c=cover(r);return `<th class="col" onclick="go('detail','${r.id}')"><div class="thumb">${c?`<img src="${c.src}" alt=""/>`:''}</div><div class="nm">${esc(displayName(r))}</div><div class="s">${esc(r.address||'')}</div></th>`}).join('')}</tr></thead>
       <tbody>
         <tr><td class="rh">상태</td>${rowTd(r=>`<td><span class="tag ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span></td>`)}</tr>
-        <tr><td class="rh">실질 월 부담</td>${rowTd(r=>{const b=best(r);return `<td class="${b&&b.e===minE?'best':''}"><div class="big">${b?fmt(b.e)+'만':'-'}</div>${b?`<div class="s">보 ${fmt(num(b.o.deposit)||0)} / 월 ${fmt(num(b.o.rent))} 조건</div>`:''}</td>`})}</tr>
-        <tr><td class="rh">보증금 옵션</td>${rowTd(r=>`<td style="font-size:13px">${r.options.filter(o=>num(o.rent)!=null).map(o=>`<div style="${overBudget(o)?'color:var(--mute);text-decoration:line-through':''}">${fmt(num(o.deposit)||0)} / ${fmt(num(o.rent))} → ${fmt(effOf(r,o))}</div>`).join('')||'-'}</td>`)}</tr>
+        <tr><td class="rh">월 고정비</td>${rowTd(r=>{const b=best(r);return `<td class="${b&&b.e===minE?'best':''}"><div class="big">${b?fmt(b.e)+'만':'-'}</div>${b?`<div class="s">보증금 ${fmt(num(b.o.deposit)||0)}만 조건</div>`:''}</td>`})}</tr>
+        <tr><td class="rh">보증금</td>${rowTd(r=>{const b=best(r);const d=b?(num(b.o.deposit)||0):null;return `<td class="${d!=null&&d===minD?'best':''}"><div class="big">${d!=null?fmt(d)+'만':'-'}</div></td>`})}</tr>
+        <tr><td class="rh">조건 전체</td>${rowTd(r=>`<td style="font-size:13px">${r.options.filter(o=>num(o.rent)!=null).map(o=>`<div style="${overBudget(o)?'color:var(--mute);text-decoration:line-through':''}">보 ${fmt(num(o.deposit)||0)} / 월 ${fmt(num(o.rent))}</div>`).join('')||'-'}</td>`)}</tr>
         <tr><td class="rh">관리비</td>${rowTd(r=>`<td class="${num(r.maintenance)!=null&&num(r.maintenance)===minM?'best':''}">${num(r.maintenance)==null?'<span class="warn">미확인</span>':fmt(num(r.maintenance))+'만'}<div class="s">${r.fees.length?r.fees.join(', ')+' 포함':''}</div></td>`)}</tr>
         <tr><td class="rh">통학</td>${rowTd(r=>`<td class="${num(r.commute)!=null&&num(r.commute)===minC?'best':''}">${num(r.commute)!=null?r.commute+'분':'-'}</td>`)}</tr>
         <tr><td class="rh">별점</td>${rowTd(r=>`<td class="${r.rating&&r.rating===maxR?'best':''}">${r.rating?stars(r.rating):'<span class="muted">-</span>'}</td>`)}</tr>
@@ -782,7 +782,7 @@ async function initBigMap(){
   S.rooms.filter(r=>r.lat!=null).forEach(r=>{
     const b=best(r);
     const m=L.marker([r.lat,r.lng],{icon:L.divIcon({html:pinHTML(displayName(r).replace(/\s*\(.*\)$/,''),b?fmt(b.e)+'만':'',STATUS_COLOR[r.status]),iconSize:[0,0]}),zIndexOffset:r.status==='pick'?1000:r.status==='drop'?-500:0}).addTo(bigMap);
-    m.bindPopup(`<div class="pop"><b>${esc(displayName(r))}</b><span>${b?`실질 ${fmt(b.e)}만 · 보 ${fmt(num(b.o.deposit)||0)} / 월 ${fmt(num(b.o.rent))}`:'가격 미입력'}</span>${distText(r)?`<span>${distText(r)}</span>`:''}<button onclick="go('detail','${r.id}')">상세 보기</button></div>`);
+    m.bindPopup(`<div class="pop"><b>${esc(displayName(r))}</b><span>${b?`월 ${fmt(b.e)}만 (월세 ${fmt(num(b.o.rent))} + 관리비 ${fmt(num(r.maintenance)||0)}) · 보증금 ${fmt(num(b.o.deposit)||0)}`:'가격 미입력'}</span>${distText(r)?`<span>${distText(r)}</span>`:''}<button onclick="go('detail','${r.id}')">상세 보기</button></div>`);
     pts.push([r.lat,r.lng]);
   });
   const s=S.settings;
@@ -840,18 +840,14 @@ async function savePick(){
 }
 
 /* ===================== 설정·백업 ===================== */
-async function setS(k,v){ S.settings[k]=v; await DB.setMeta('settings',JSON.stringify(S.settings)); const p=$('rate-ex'); if(p) p.innerHTML=rateEx(); }
-function rateEx(){ const r=+S.settings.rate||0; return `예) 보증금 1000만 → 월 ${fmt(1000*r/1200)}만, 3000만 → 월 ${fmt(3000*r/1200)}만으로 환산`; }
+async function setS(k,v){ S.settings[k]=v; await DB.setMeta('settings',JSON.stringify(S.settings)); }
 function vSettings(){
   const photos=S.rooms.reduce((a,r)=>a+r.photos.length,0);
   return `<div>
   <section class="card sec stack">
     <div class="sec-h" style="margin:0"><h3>비교 기준</h3></div>
-    <div><label class="lbl">보증금 환산 금리 (연 %)</label><div class="unit"><input class="inp num" type="number" step="0.1" inputmode="decimal" value="${esc(S.settings.rate)}" oninput="setS('rate',this.value)"/><span>%</span></div>
-      <p class="help">보증금도 공짜가 아니에요. 그 돈을 예금에 넣었으면 받았을 이자(또는 대출 이자)를 월 비용으로 바꿔 더해야 "보증금 많고 월세 싼 방"과 "보증금 적고 월세 비싼 방"을 공정하게 비교할 수 있어요. 예금이면 3% 안팎, 대출을 받으면 그 대출 금리를 넣으세요.</p>
-      <p class="help" id="rate-ex" style="color:var(--acc);font-weight:600">${rateEx()}</p></div>
     <div><label class="lbl">쓸 수 있는 보증금 최대 (만원)</label><div class="unit"><input class="inp num" type="number" inputmode="numeric" value="${esc(S.settings.budget)}" placeholder="제한 없음" oninput="setS('budget',this.value)"/><span>만</span></div>
-      <p class="help">넣으면 한도를 넘는 옵션은 줄을 긋고 계산에서 뺍니다.</p></div>
+      <p class="help">넣으면 한도를 넘는 옵션은 줄을 긋고 빼요. 옵션이 여러 개인 방은 한도 안에서 월 고정비가 가장 낮은 조건으로 비교해요.</p></div>
     <div><label class="lbl">통학 목적지 이름</label><input class="inp" value="${esc(S.settings.dest)}" placeholder="예: 고려대" oninput="setS('dest',this.value)"/>
       <div class="locrow" style="margin-top:8px"><span>${S.settings.destLat!=null?'지도에 위치 지정됨':'지도 위치 미지정'}</span><button class="btn btn-acc btn-sm" onclick="openPicker('dest')">${S.settings.destLat!=null?'다시 찍기':'위치 찍기'}</button></div>
       <p class="help">목적지 위치를 찍어두면 지도에 함께 표시되고, 매물마다 직선거리가 계산돼요.</p></div>
